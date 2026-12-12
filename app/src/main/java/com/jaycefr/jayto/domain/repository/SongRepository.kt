@@ -18,6 +18,10 @@ interface SongRepository {
     fun getSongsByArtist(artistName: String): Flow<List<Song>>
     
     suspend fun getSongById(id: Long): Song?
+    /** True while there is at least one song to list. */
+    fun hasVisibleSongs(): Flow<Boolean>
+
+    /** Brings the saved library in line with the phone. Go through LibraryScanner rather than calling this. */
     suspend fun scanLocalSongs()
     suspend fun toggleFavorite(id: Long, isFavorite: Boolean)
     suspend fun toggleHidden(id: Long, isHidden: Boolean)

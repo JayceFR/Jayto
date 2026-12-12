@@ -39,6 +39,7 @@ import com.jaycefr.jayto.domain.repository.Playlist
 import com.jaycefr.jayto.ui.viewmodel.AlbumsViewModel
 import com.jaycefr.jayto.ui.viewmodel.ArtSearchState
 import com.jaycefr.jayto.ui.viewmodel.ArtistsViewModel
+import com.jaycefr.jayto.ui.viewmodel.LibraryStatus
 import com.jaycefr.jayto.ui.viewmodel.MainCategory
 import com.jaycefr.jayto.ui.viewmodel.PlaylistsViewModel
 import com.jaycefr.jayto.ui.viewmodel.SongsViewModel
@@ -65,6 +66,7 @@ fun HomeScreen(
     val selectedSongs by songsViewModel.selectedSongs.collectAsState()
     val isMultiSelectMode by songsViewModel.isMultiSelectMode.collectAsState()
     val artSearchState by songsViewModel.artSearchState.collectAsState()
+    val libraryStatus by songsViewModel.libraryStatus.collectAsState()
     val currentPlayingSongId by songsViewModel.currentSongId.collectAsState()
 
     val albums by albumsViewModel.albums.collectAsState()
@@ -86,7 +88,7 @@ fun HomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        songsViewModel.scanSongs()
+        songsViewModel.startLibrarySync()
     }
 
     if (showCreatePlaylistDialog) {
@@ -220,8 +222,22 @@ fun HomeScreen(
             }
 
             when (selectedCategory) {
-                MainCategory.SONGS -> {
-                    LazyColumn(
+                MainCategory.SONGS -> when (libraryStatus) {
+                    LibraryStatus.UNKNOWN -> Unit
+                    LibraryStatus.SCANNING -> LibraryLoading()
+                    LibraryStatus.EMPTY -> LibraryMessage(
+                        title = "No music found",
+                        body = "Songs you add to this phone will show up here.",
+                        actionLabel = "Scan again",
+                        onAction = { songsViewModel.rescanLibrary() }
+                    )
+                    LibraryStatus.FAILED -> LibraryMessage(
+                        title = "Couldn't load your music",
+                        body = "Something went wrong while looking for songs on this phone.",
+                        actionLabel = "Try again",
+                        onAction = { songsViewModel.rescanLibrary() }
+                    )
+                    LibraryStatus.READY -> LazyColumn(
                         state = lazyListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 16.dp)

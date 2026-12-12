@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.jaycefr.jayto.data.scan.LibraryScanner
+import com.jaycefr.jayto.data.scan.ScanState
 import com.jaycefr.jayto.domain.model.Song
 import com.jaycefr.jayto.domain.model.toMediaItem
 import com.jaycefr.jayto.domain.repository.PlaylistRepository
@@ -21,7 +23,8 @@ import javax.inject.Inject
 class SongsViewModel @Inject constructor(
     private val songRepository: SongRepository,
     private val playlistRepository: PlaylistRepository,
-    private val mediaControllerManager: MediaControllerManager
+    private val mediaControllerManager: MediaControllerManager,
+    private val libraryScanner: LibraryScanner
 ) : ViewModel() {
 
     val recentlyPlayed = songRepository.getRecentlyPlayed()
@@ -81,11 +84,28 @@ class SongsViewModel @Inject constructor(
                 initialValue = null
             )
 
-    fun scanSongs() {
-        viewModelScope.launch {
-            songRepository.scanLocalSongs()
+    /**
+     * The song check is restarted for every scan state, so "finished" is always paired with a
+     * read made after the scan's write. Otherwise "no music" could flash before new songs appear.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val libraryStatus: StateFlow<LibraryStatus> = libraryScanner.state
+        .flatMapLatest { scan ->
+            songRepository.hasVisibleSongs().map { hasSongs ->
+                when {
+                    hasSongs -> LibraryStatus.READY
+                    scan == ScanState.FINISHED -> LibraryStatus.EMPTY
+                    scan == ScanState.FAILED -> LibraryStatus.FAILED
+                    else -> LibraryStatus.SCANNING
+                }
+            }
         }
-    }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LibraryStatus.UNKNOWN)
+
+    /** Scans once per app start; safe to call every time the screen appears. */
+    fun startLibrarySync() = libraryScanner.start()
+
+    fun rescanLibrary() = libraryScanner.rescan()
 
     fun playSong(song: Song) {
         mediaControllerManager.playMediaItem(song.toMediaItem())
@@ -271,6 +291,16 @@ sealed class ArtSearchState {
 
 private const val WINDOW_SONGS_BEFORE = 5
 private const val WINDOW_SIZE = 16
+
+/** What the song list should show. Saved songs always win, so a scan never hides them. */
+enum class LibraryStatus {
+    /** The database hasn't answered yet; show nothing rather than flash a spinner. */
+    UNKNOWN,
+    SCANNING,
+    EMPTY,
+    FAILED,
+    READY
+}
 
 enum class MainCategory(val displayName: String) {
     SONGS("Songs"),

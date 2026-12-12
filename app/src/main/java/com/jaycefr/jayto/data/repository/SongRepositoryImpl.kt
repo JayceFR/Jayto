@@ -8,7 +8,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
 import com.jaycefr.jayto.data.local.dao.SongDao
-import com.jaycefr.jayto.data.local.entities.SongEntity
+import com.jaycefr.jayto.data.local.entities.ScannedSong
 import com.jaycefr.jayto.data.local.entities.toDomain
 import com.jaycefr.jayto.data.remote.AlbumArtFetcher
 import com.jaycefr.jayto.domain.model.Song
@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 
 class SongRepositoryImpl @Inject constructor(
@@ -117,11 +118,10 @@ class SongRepositoryImpl @Inject constructor(
         songDao.incrementPlayCount(id, System.currentTimeMillis())
     }
 
+    override fun hasVisibleSongs(): Flow<Boolean> = songDao.hasVisibleSongs()
+
     override suspend fun scanLocalSongs() = withContext(Dispatchers.IO) {
-        val currentSongsMap = songDao.getAllSongsList().associateBy { it.id }
-        var maxOrder = currentSongsMap.values.maxOfOrNull { it.customOrder } ?: -1
-        
-        val songsToInsert = mutableListOf<SongEntity>()
+        val found = mutableListOf<ScannedSong>()
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
@@ -137,13 +137,15 @@ class SongRepositoryImpl @Inject constructor(
 
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DURATION} >= 1000"
         
-        context.contentResolver.query(
+        val cursor = context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             projection,
             selection,
             null,
             "${MediaStore.Audio.Media.DATE_ADDED} DESC"
-        )?.use { cursor ->
+        ) ?: throw IOException("MediaStore returned no cursor")
+
+        cursor.use {
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
@@ -184,15 +186,8 @@ class SongRepositoryImpl @Inject constructor(
                     albumId
                 ).toString()
 
-                val existingSong = currentSongsMap[id]
-                val isHidden = existingSong?.isHidden ?: false
-                val isFavorite = existingSong?.isFavorite ?: false
-                val playCount = existingSong?.playCount ?: 0
-                val lastPlayed = existingSong?.lastPlayed
-                val customOrder = existingSong?.customOrder ?: ++maxOrder
-
-                songsToInsert.add(
-                    SongEntity(
+                found.add(
+                    ScannedSong(
                         id = id,
                         title = title,
                         artist = artist,
@@ -203,20 +198,14 @@ class SongRepositoryImpl @Inject constructor(
                         trackNumber = trackNumber % 1000,
                         discNumber = trackNumber / 1000,
                         dateAdded = dateAdded,
-                        dateModified = dateModified,
-                        customOrder = customOrder,
-                        isHidden = isHidden,
-                        isFavorite = isFavorite,
-                        playCount = playCount,
-                        lastPlayed = lastPlayed
+                        dateModified = dateModified
                     )
                 )
             }
         }
 
-        if (songsToInsert.isNotEmpty()) {
-            songDao.insertSongs(songsToInsert)
-            songDao.deleteSongsNotInList(songsToInsert.map { it.id })
-        }
+        // An empty result can also mean storage is briefly unavailable. Don't wipe play counts,
+        // favourites and order over that.
+        if (found.isNotEmpty()) songDao.applyScan(found)
     }
 }

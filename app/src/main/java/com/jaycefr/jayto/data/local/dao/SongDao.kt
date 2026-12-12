@@ -1,6 +1,8 @@
 package com.jaycefr.jayto.data.local.dao
 
 import androidx.room.*
+import com.jaycefr.jayto.data.local.diffLibrary
+import com.jaycefr.jayto.data.local.entities.ScannedSong
 import com.jaycefr.jayto.data.local.entities.SongEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -69,8 +71,27 @@ interface SongDao {
     @Delete
     suspend fun deleteSong(song: SongEntity)
 
-    @Query("DELETE FROM songs WHERE id NOT IN (:ids)")
-    suspend fun deleteSongsNotInList(ids: List<Long>)
+    @Query("DELETE FROM songs WHERE id IN (:ids)")
+    suspend fun deleteSongsByIds(ids: List<Long>)
+
+    @Update(entity = SongEntity::class)
+    suspend fun updateScannedSongs(songs: List<ScannedSong>)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM songs WHERE isHidden = 0)")
+    fun hasVisibleSongs(): Flow<Boolean>
+
+    /**
+     * Saves a scan by writing only the differences. When nothing changed nothing is written, so
+     * Room doesn't reload the lists; otherwise they reload once, for the whole transaction.
+     */
+    @Transaction
+    suspend fun applyScan(found: List<ScannedSong>) {
+        val diff = diffLibrary(saved = getAllSongsList(), found = found)
+        if (diff.added.isNotEmpty()) insertSongs(diff.added)
+        if (diff.changed.isNotEmpty()) updateScannedSongs(diff.changed)
+        // SQLite before Android 12 allows at most 999 values in one statement.
+        diff.removedIds.chunked(900).forEach { deleteSongsByIds(it) }
+    }
 
     @Query("UPDATE songs SET isFavorite = :isFavorite WHERE id = :id")
     suspend fun updateFavorite(id: Long, isFavorite: Boolean)
