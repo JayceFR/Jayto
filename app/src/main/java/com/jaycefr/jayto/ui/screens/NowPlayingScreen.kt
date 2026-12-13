@@ -2,6 +2,7 @@ package com.jaycefr.jayto.ui.screens
 
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +36,7 @@ fun NowPlayingScreen(
     val state by mediaControllerManager.state.collectAsState()
     val song = state.currentSong ?: return
     val defaultArt = painterResource(id = R.drawable.ic_default_artwork)
+    val defaultThumb = painterResource(id = R.drawable.ic_default_artwork_small)
 
     var showQueueSheet by remember { mutableStateOf(false) }
 
@@ -81,14 +83,14 @@ fun NowPlayingScreen(
                                 ),
                                 leadingContent = {
                                     AsyncImage(
-                                        model = item.mediaMetadata.artworkUri ?: R.drawable.ic_default_artwork,
-                                        placeholder = defaultArt,
-                                        error = defaultArt,
-                                        fallback = defaultArt,
+                                        model = item.mediaMetadata.artworkUri ?: R.drawable.ic_default_artwork_small,
+                                        error = defaultThumb,
+                                        fallback = defaultThumb,
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(MaterialTheme.shapes.small),
+                                            .clip(MaterialTheme.shapes.small)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
                                         contentScale = ContentScale.Crop
                                     )
                                 },

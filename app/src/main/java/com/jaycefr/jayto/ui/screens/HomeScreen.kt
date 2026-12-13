@@ -393,7 +393,7 @@ fun HomeScreen(
 
 @Composable
 fun SongCard(song: Song, onClick: () -> Unit) {
-    val defaultArt = androidx.compose.ui.res.painterResource(id = com.jaycefr.jayto.R.drawable.ic_default_artwork)
+    val defaultArt = androidx.compose.ui.res.painterResource(id = com.jaycefr.jayto.R.drawable.ic_default_artwork_small)
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer
@@ -404,14 +404,14 @@ fun SongCard(song: Song, onClick: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
             AsyncImage(
-                model = song.artworkUri ?: com.jaycefr.jayto.R.drawable.ic_default_artwork,
-                placeholder = defaultArt,
+                model = song.artworkUri ?: com.jaycefr.jayto.R.drawable.ic_default_artwork_small,
                 error = defaultArt,
                 fallback = defaultArt,
                 contentDescription = null,
                 modifier = Modifier
                     .size(134.dp)
-                    .clip(MaterialTheme.shapes.medium),
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentScale = ContentScale.Crop
             )
             Spacer(modifier = Modifier.height(8.dp))

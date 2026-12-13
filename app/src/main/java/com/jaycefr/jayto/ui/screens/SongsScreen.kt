@@ -344,7 +344,7 @@ fun RotatingArtwork(
     size: Dp = 48.dp
 ) {
     val defaultArt = painterResource(
-        id = com.jaycefr.jayto.R.drawable.ic_default_artwork
+        id = com.jaycefr.jayto.R.drawable.ic_default_artwork_small
     )
 
     val context = LocalContext.current
@@ -353,7 +353,7 @@ fun RotatingArtwork(
 
     val imageRequest = remember(artworkUri, sizePx) {
         ImageRequest.Builder(context)
-            .data(artworkUri ?: com.jaycefr.jayto.R.drawable.ic_default_artwork)
+            .data(artworkUri ?: com.jaycefr.jayto.R.drawable.ic_default_artwork_small)
             .size(sizePx, sizePx)
             .crossfade(true)
             .build()
@@ -375,7 +375,6 @@ fun RotatingArtwork(
 
     AsyncImage(
         model = imageRequest,
-        placeholder = defaultArt,
         error = defaultArt,
         fallback = defaultArt,
         contentDescription = "Album artwork",
@@ -383,6 +382,7 @@ fun RotatingArtwork(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .graphicsLayer {
                 rotationZ = rotation
             }

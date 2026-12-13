@@ -36,7 +36,7 @@ fun NowPlayingSheet(
     val song = state.currentSong
 
     if (song != null) {
-        val defaultArt = painterResource(id = R.drawable.ic_default_artwork)
+        val defaultArt = painterResource(id = R.drawable.ic_default_artwork_small)
         Surface(
             tonalElevation = 8.dp,
             modifier = Modifier
@@ -56,7 +56,7 @@ fun NowPlayingSheet(
                 val artworkModel = song.mediaMetadata.artworkUri
                 val imageRequest = remember(artworkModel, sizePx) {
                     ImageRequest.Builder(context)
-                        .data(artworkModel ?: R.drawable.ic_default_artwork)
+                        .data(artworkModel ?: R.drawable.ic_default_artwork_small)
                         .size(sizePx, sizePx)
                         .crossfade(true)
                         .build()
@@ -64,13 +64,13 @@ fun NowPlayingSheet(
 
                 AsyncImage(
                     model = imageRequest,
-                    placeholder = defaultArt,
                     error = defaultArt,
                     fallback = defaultArt,
                     contentDescription = null,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(MaterialTheme.shapes.small),
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentScale = ContentScale.Crop
                 )
                 Spacer(modifier = Modifier.width(12.dp))
