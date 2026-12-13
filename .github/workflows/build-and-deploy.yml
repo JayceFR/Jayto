@@ -48,16 +48,49 @@ jobs:
             "platforms;android-36" \
             "build-tools;36.0.0"
 
-      - name: Build APK
+      - name: Run unit tests
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew testDebugUnitTest
+
+      # Pull requests (including ones from forks) never get the signing key.
+      - name: Check the release build
+        if: github.event_name == 'pull_request'
+        run: ./gradlew assembleRelease
+
+      - name: Build signed release APK
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.JAYTO_KEYSTORE_BASE64 }}
+          JAYTO_KEYSTORE_PASSWORD: ${{ secrets.JAYTO_KEYSTORE_PASSWORD }}
+          JAYTO_KEY_ALIAS: jayto
+          JAYTO_KEYSTORE_FILE: ${{ runner.temp }}/jayto-release.jks
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$JAYTO_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the JAYTO_KEYSTORE_BASE64 and JAYTO_KEYSTORE_PASSWORD repository secrets."
+            exit 1
+          fi
+          trap 'rm -f "$JAYTO_KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$JAYTO_KEYSTORE_FILE"
+          ./gradlew assembleRelease
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
+            app/build/outputs/apk/release/app-release.apk
 
       - name: Upload APK artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: app-release
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      # Needed to turn shrunk stack traces back into readable ones.
+      - name: Upload R8 mapping
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
 
   android-deploy:
     if: github.event_name != 'pull_request'
@@ -77,12 +110,12 @@ jobs:
       - name: Download APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: app-debug
+          name: app-release
 
       - name: Create Pages content
         run: |
           mkdir public
-          cp app-debug.apk public/jayto-debug.apk
+          cp app-release.apk public/jayto.apk
           cp -r public-site/. public/ 
 
       - name: Upload Pages artifact

@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Release signing comes from the environment, so no key or password lives in the repo (see the
+// GitHub workflow). Without it, assembleRelease still works but produces an unsigned APK.
+val releaseKeystore: String? = System.getenv("JAYTO_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.jaycefr.jayto"
     compileSdk = 36
@@ -20,9 +24,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("JAYTO_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("JAYTO_KEY_ALIAS")
+                // keytool's default PKCS12 stores use one password for both the store and the key.
+                keyPassword = System.getenv("JAYTO_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

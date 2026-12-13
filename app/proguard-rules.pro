@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Hilt looks view models up by class name. R8 merged HomeViewModel and MainViewModel into one
+# class, which gave both the same name and crashed the app at launch.
+# They can still be renamed, or removed if unused.
+-keep,allowobfuscation,allowshrinking class * extends androidx.lifecycle.ViewModel
